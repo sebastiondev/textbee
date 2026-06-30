@@ -184,7 +184,10 @@ export class GatewayController {
     @Param('id') deviceId: string,
     @Param('smsId') smsId: string,
   ) {
-    const data = await this.gatewayService.getSMSById(smsId);
+    // Pass deviceId so the service can scope the SMS lookup to this
+    // device — the CanModifyDevice guard only verifies ownership of :id,
+    // not that :smsId belongs to that device.
+    const data = await this.gatewayService.getSMSById(deviceId, smsId);
     return { data };
   }
 
@@ -195,7 +198,9 @@ export class GatewayController {
     @Param('id') deviceId: string,
     @Param('smsBatchId') smsBatchId: string,
   ) {
-    const data = await this.gatewayService.getSmsBatchById(smsBatchId);
+    // See getSMSById above — scope the batch lookup to the device named
+    // in the URL so cross-tenant reads are not possible by guessing IDs.
+    const data = await this.gatewayService.getSmsBatchById(deviceId, smsBatchId);
     return { data };
   }
 }

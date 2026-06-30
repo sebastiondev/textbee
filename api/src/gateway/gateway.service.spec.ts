@@ -59,6 +59,7 @@ describe('GatewayService', () => {
 
   const mockSmsBatchModel = {
     create: jest.fn(),
+    findOne: jest.fn(),
     findByIdAndUpdate: jest.fn(),
   }
 
@@ -801,6 +802,70 @@ describe('GatewayService', () => {
       await expect(service.getMessages(mockDeviceId)).rejects.toThrow(
         HttpException,
       )
+    })
+  })
+
+  describe('getSMSById', () => {
+    const mockDeviceId = '507f1f77bcf86cd799439011'
+    const mockSmsId = '507f1f77bcf86cd799439012'
+
+    it('returns the SMS when it belongs to the requesting device', async () => {
+      const mockSms = { _id: mockSmsId, device: mockDeviceId, message: 'hi' }
+      mockSmsModel.findOne.mockResolvedValue(mockSms)
+
+      const result = await service.getSMSById(mockDeviceId, mockSmsId)
+
+      expect(mockSmsModel.findOne).toHaveBeenCalledWith({
+        _id: mockSmsId,
+        device: mockDeviceId,
+      })
+      expect(result).toEqual(mockSms)
+    })
+
+    it('throws 404 when the SMS exists but belongs to a different device', async () => {
+      // The scoped findOne returns null because the device filter doesn't
+      // match — this is the cross-tenant guard.
+      mockSmsModel.findOne.mockResolvedValue(null)
+
+      await expect(
+        service.getSMSById(mockDeviceId, mockSmsId),
+      ).rejects.toThrow(HttpException)
+      expect(mockSmsModel.findOne).toHaveBeenCalledWith({
+        _id: mockSmsId,
+        device: mockDeviceId,
+      })
+    })
+  })
+
+  describe('getSmsBatchById', () => {
+    const mockDeviceId = '507f1f77bcf86cd799439011'
+    const mockBatchId = '507f1f77bcf86cd799439013'
+
+    it('returns the batch and its messages when it belongs to the device', async () => {
+      const mockBatch = { _id: mockBatchId, device: mockDeviceId }
+      const mockMessages = [{ _id: 'sms1' }, { _id: 'sms2' }]
+      mockSmsBatchModel.findOne.mockResolvedValue(mockBatch)
+      mockSmsModel.find.mockResolvedValue(mockMessages)
+
+      const result = await service.getSmsBatchById(mockDeviceId, mockBatchId)
+
+      expect(mockSmsBatchModel.findOne).toHaveBeenCalledWith({
+        _id: mockBatchId,
+        device: mockDeviceId,
+      })
+      expect(result).toEqual({ batch: mockBatch, messages: mockMessages })
+    })
+
+    it('throws 404 when the batch belongs to a different device', async () => {
+      mockSmsBatchModel.findOne.mockResolvedValue(null)
+
+      await expect(
+        service.getSmsBatchById(mockDeviceId, mockBatchId),
+      ).rejects.toThrow(HttpException)
+      expect(mockSmsBatchModel.findOne).toHaveBeenCalledWith({
+        _id: mockBatchId,
+        device: mockDeviceId,
+      })
     })
   })
 

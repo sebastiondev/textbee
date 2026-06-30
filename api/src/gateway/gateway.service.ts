@@ -1156,9 +1156,18 @@ const updatedSms = await this.smsModel.findByIdAndUpdate(
     }
   }
 
-  async getSMSById(smsId: string): Promise<any> {
-
-    const sms = await this.smsModel.findById(smsId);
+  async getSMSById(deviceId: string, smsId: string): Promise<any> {
+    // Scope the lookup to the requesting device so an attacker cannot read
+    // another tenant's SMS by prefixing the URL with a device they own.
+    // The route guard (CanModifyDevice) only verifies ownership of :id, not
+    // of :smsId, so authorization has to be enforced in the query itself.
+    // Cast to `any` to bypass Mongoose's strict filter typing — same
+    // pattern used in registerDevice above for the reserved `model` field.
+    const smsFilter = {
+      _id: smsId,
+      device: deviceId,
+    } as any
+    const sms = await this.smsModel.findOne(smsFilter);
 
     if (!sms) {
       throw new HttpException(
@@ -1173,9 +1182,16 @@ const updatedSms = await this.smsModel.findByIdAndUpdate(
     return sms;
   }
 
-  async getSmsBatchById(smsBatchId: string): Promise<any> {
-
-    const smsBatch = await this.smsBatchModel.findById(smsBatchId);
+  async getSmsBatchById(deviceId: string, smsBatchId: string): Promise<any> {
+    // Scope the lookup to the requesting device — see getSMSById above for
+    // the rationale. Without the `device` predicate, any user owning a
+    // device can read any other tenant's SMS batch by guessing/leaking
+    // its ObjectId.
+    const batchFilter = {
+      _id: smsBatchId,
+      device: deviceId,
+    } as any
+    const smsBatch = await this.smsBatchModel.findOne(batchFilter);
 
     if (!smsBatch) {
       throw new HttpException(
